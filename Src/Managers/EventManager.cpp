@@ -44,7 +44,7 @@ void EventManager::process(float delta)
 	}
 
 	auto prevIt = m_persistentEvents.before_begin();
-	for (auto& it = m_persistentEvents.begin(); it != m_persistentEvents.end();)
+	for (auto it = m_persistentEvents.begin(); it != m_persistentEvents.end();)
 	{
 		PersistentEvent<void>* event = (PersistentEvent<void>*)(it->get());
 		std::map<int, FunctionPool>& map = m_listeners[event->m_id];
@@ -167,7 +167,7 @@ void EventManager::imgui()
 		ImGui::Text("Deathtime"); ImGui::NextColumn();
 		ImGui::Separator();
 
-		for (auto& it = m_persistentEvents.begin(); it != m_persistentEvents.end(); ++it)
+		for (auto it = m_persistentEvents.begin(); it != m_persistentEvents.end(); ++it)
 		{
 			PersistentEvent<void>* event = (PersistentEvent<void>*)it->get();
 			auto name = m_idToName.find(event->m_id);
@@ -301,6 +301,26 @@ void EventBase::discardEvent()
 
 #include "../Managers/InputManager.h"
 #include "../Physics/PhysicsSystem.h"
+
+template<typename Event> void EventManager::addListenerFromScript(std::function<void(Event*)> fn, int priority)
+{
+	auto& priortyListeners = m_queuedListeners[Event::id()][priority];
+
+	// find the index we're gonna be when we get added to m_listeners
+	std::size_t queuedIndex = priortyListeners.size(), listenerIndex = m_listeners[Event::id()][priority].size();
+	onNewListener(Event::id(), priority, queuedIndex + listenerIndex);
+
+	ScriptManager::Environment::Script script = ResourcePtr<ScriptManager>()->getRunningScript();
+	addListener<Event>([=](EventBase* b) {
+		ResourcePtr<ScriptManager> scripts;
+		scripts->m_scriptStack.push(script);
+
+			fn((Event*)b);
+
+		CHECK_F(scripts->m_scriptStack.top() == script);
+		scripts->m_scriptStack.pop();
+	}, priority);
+}
 
 template<>
 Meta::Object Meta::instanceMeta<EventManager>()

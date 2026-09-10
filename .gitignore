@@ -17,3 +17,22 @@ GeneratedFiles
 ShaderCache
 /Project/App/x64/Debug/*.idb
 Debug
+
+# Linux & CMake build artifacts
+build/
+compile_commands.json
+.clangd
+
+# Binaries & runtime artifacts
+Bin/App*
+*.ini
+
+# External runtime symlinks
+External/glslangValidator
+
+# Wine / Android / Proton scratch directories
+.wine_prefix/
+project_android/
+
+# Local credentials
+Src/Multiplayer/Credentials.h

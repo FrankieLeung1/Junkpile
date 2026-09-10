@@ -243,7 +243,7 @@ void ComponentManager::addComponentType(std::size_t reserve)
 template<typename T>
 bool ComponentManager::hasComponentType() const
 {
-	return m_pools.find(typename T::componentId()) != m_pools.end();
+	return m_pools.find(T::componentId()) != m_pools.end();
 }
 
 template<typename T, typename T2, typename... Ts> 
@@ -416,7 +416,7 @@ template<typename... Components> EntityIterator<Components...> ComponentManager:
 template<int i, typename... Ts>
 void ComponentManager::setupIterator(std::true_type, EntityIterator< Ts...>& it)
 {
-	using ComponentType = std::tuple_element<i, std::tuple<Ts...> >::type;
+	using ComponentType = typename std::tuple_element<i, std::tuple<Ts...> >::type;
 	ComponentType*& component = std::get<i>(it);
 	CHECK_F(component == nullptr, "component already setup");
 	CHECK_F(m_pools.find(ComponentType::componentId()) != m_pools.end(), "couldn't find componentpool for %s", typeid(ComponentType).name());
@@ -627,7 +627,7 @@ void EntityIterator<Ts...>::accept(std::true_type, VFN fn)
 {
 	auto& p = std::get<i>(*this);
 	void* vp = reinterpret_cast<void*>(p);
-	using ComponentType = std::tuple_element<i, std::tuple<Ts...> >::type;
+	using ComponentType = typename std::tuple_element<i, std::tuple<Ts...> >::type;
 
 	EntityIteratorArgs args = {
 	/*args.m_index*/	i,

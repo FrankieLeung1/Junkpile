@@ -75,7 +75,7 @@ protected:
 		std::function<Loader* ()> m_creator;
 	};
 
-	template<typename> static Loader* createLoader() { static_assert(false, "Override Me!"); }
+	template<typename T = void> static Loader* createLoader() { static_assert(sizeof(T) == 0, "Override Me!"); return nullptr; }
 	static Resource* getSingleton() { return nullptr; } // prevent compile errors
 
 	template<typename... Ts>
@@ -268,7 +268,7 @@ extern ResourceManager* g_resourceManager;
 template<typename Resource, typename... Args>
 ResourceData* ResourceManager::addRef(Args&&... args)
 {
-	std::tuple<bool, std::size_t> shared = typename Resource::getSharedHash(std::forward<Args>(args)...);
+	std::tuple<bool, std::size_t> shared = Resource::getSharedHash(std::forward<Args>(args)...);
 	if (std::get<bool>(shared) == true)
 	{
 		std::lock_guard<std::recursive_mutex> l(m_resourceMutex);
@@ -310,7 +310,7 @@ ResourceData* ResourceManager::addRefSpecialized(std::false_type, std::size_t sh
 		data = &m_resources.front();
 	}
 
-	std::shared_ptr<Resource::Loader> loader(typename Resource::createLoader(std::forward<Args>(args)...));
+	std::shared_ptr<typename Resource::Loader> loader(Resource::createLoader(std::forward<Args>(args)...));
 
 	{
 		std::lock_guard<std::recursive_mutex> l(data->m_mutex);
@@ -586,24 +586,6 @@ ResourcePtr<Resource> ResourcePtr<Resource>::fromResourceData(ResourceData* data
 	ResourcePtr<Resource> result(EmptyPtr);
 	result.m_data = data;
 	return result;
-}
-
-template<typename Event>
-Resource::ReloaderWithEvent::ReloaderWithEvent(const std::function<void(Event*, ReloaderWithEvent*)>& pred, const std::function<Loader*()>& creator, int priority):
-m_creator(creator)
-{
-	m_deleted = std::make_shared<bool>(false);
-	auto predPtr = std::make_shared<std::decay<decltype(pred)>::type>(pred);
-	std::shared_ptr<bool> deleted = m_deleted;
-	ResourcePtr<EventManager> events;
-	events->addListener<Event>([this, deleted, predPtr](Event* e) {
-		if (*deleted)
-		{
-			e->discardListener();
-			return;
-		}
-		(*predPtr)(e, this);
-	}, priority);
 }
 
 template<typename T>

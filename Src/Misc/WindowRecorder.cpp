@@ -189,7 +189,13 @@ void WindowRecorder::imgui()
 	{
 		ImGui::SameLine();
 		if (ImGui::Button("Open"))
+		{
+#ifdef _WIN32
 			ShellExecute(NULL, L"open", L"test.mp4", NULL, NULL, SW_SHOWDEFAULT);
+#else
+			system("xdg-open test.mp4 &");
+#endif
+		}
 	}
 
 	ImGui::End();

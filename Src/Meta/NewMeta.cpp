@@ -162,7 +162,7 @@ Any Object::callWithVisitor(const char* name, void* instance, Visitor* v, int ar
 		{
 			if ((*m)->m_name == name)
 			{
-				auto& r = (*m)->callWithVisitor(instance, v, argCount);
+				auto r = (*m)->callWithVisitor(instance, v, argCount);
 				if (!r.isType<CallFailure>())
 					return r;
 			}
@@ -180,7 +180,7 @@ Any Object::callWithVisitor(const char* name, Visitor* v, int argCount)
 		{
 			if ((*m)->m_name == name)
 			{
-				auto& r = (*m)->callWithVisitor(v, argCount);
+				auto r = (*m)->callWithVisitor(v, argCount);
 				if (!r.isType<CallFailure>())
 					return r;
 			}

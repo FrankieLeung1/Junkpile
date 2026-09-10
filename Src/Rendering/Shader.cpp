@@ -9,6 +9,8 @@
 using namespace Rendering;
 
 Shader::Shader():
+m_type(Type::Vertex),
+m_hash(0),
 m_module(nullptr)
 {
 
@@ -42,14 +44,20 @@ void Shader::setCode(Type type, const char* code)
 	m_hash = generateHash(code, strlen(code));
 }
 
+#include <filesystem>
+
 bool Shader::compile(StringView path, std::string* outError)
 {
 	using namespace Framework;
+	std::error_code ec;
+	std::filesystem::create_directories(std::filesystem::path(path.str()).parent_path(), ec);
+
 	std::stringstream error;
 	std::stringstream cmd;
 	const char* type = (m_type == Type::Vertex ? "vert" : "frag");
 	cmd << getExternalPath() << "glslangValidator --stdin -S " << type << " -V -o \"" << path << '\"';
 	ProcessHandle* process = popen(cmd.str().c_str());
+	bool success = false;
 	if (process)
 	{
 		write(process, m_code.c_str(), m_code.size());
@@ -66,12 +74,19 @@ bool Shader::compile(StringView path, std::string* outError)
 			if (buffer[0] != '\0' && strcmp(buffer, "stdin\r\n") != 0)
 				error << buffer;
 		}
+		else
+		{
+			success = true;
+		}
 		pclose(process);
 	}
+	else
+	{
+		error << "Failed to run glslangValidator: " << cmd.str();
+	}
 
-	bool hasError = !error.str().empty();
-	if (hasError && outError) *outError = error.str();
-	return hasError;
+	if (!success && outError) *outError = error.str();
+	return success;
 }
 
 void Shader::setCompiled(uint32_t* bytes, int size)
@@ -147,7 +162,8 @@ std::tuple<bool, std::size_t> Shader::getSharedHash(Type type, const char* code)
 Shader::ShaderLoader::ShaderLoader(Type type, const char* code):
 m_type(type),
 m_code(code),
-m_cacheFile(EmptyPtr)
+m_cacheFile(EmptyPtr),
+m_shader(nullptr)
 {
 
 }
@@ -167,10 +183,15 @@ Shader* Shader::ShaderLoader::load(std::tuple<int, std::string>* error)
 	ResourcePtr<FileManager> files;
 	if (!m_cacheFile && !files->exists(cachePath.c_str()))
 	{
-		if (!m_shader->compile(cachePath, &std::get<1>(*error)))
+		std::string compileErr;
+		if (!m_shader->compile(cachePath, &compileErr))
 		{
-			std::get<0>(*error) = -1;
-			LOG_F(ERROR, "Failed to compile shader \"%s\"\n%s\n", getDebugName().c_str(), std::get<1>(*error).c_str());
+			if (error)
+			{
+				std::get<0>(*error) = -1;
+				std::get<1>(*error) = compileErr;
+			}
+			LOG_F(ERROR, "Failed to compile shader \"%s\"\n%s\n", getDebugName().c_str(), compileErr.c_str());
 			delete m_shader;
 			m_shader = nullptr;
 			return nullptr;

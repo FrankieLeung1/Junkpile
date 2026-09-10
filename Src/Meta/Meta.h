@@ -1,6 +1,8 @@
 #pragma once
 
+#ifndef NEWMETA
 #define NEWMETA
+#endif
 #ifdef NEWMETA
 #include "NewMeta.h"
 

@@ -142,12 +142,12 @@ void Serializer::addIndents()
 		m_stream.put('\t');
 }
 
-std::string Serializer::sanitizeForKey(std::string& s) const
+std::string Serializer::sanitizeForKey(const std::string& s) const
 {
 	auto valid = [](int ch) { return ch == '_' || isalnum(ch) != 0; };
 
 	if (std::find_if_not(s.begin(), s.end(), valid) == s.end())
-		return std::move(s);
+		return s;
 
 	return "[\"" + escape(s) + "\"]";
 }

@@ -13,7 +13,7 @@ class FileManager;
 class File : public Resource
 {
 public:
-	static const int CreateIfDoesNotExist = 1;
+	static constexpr int CreateIfDoesNotExist = 1;
 
 public:
 	File(StringView path, HANDLE hFile, HANDLE hMapping, void* content);

@@ -151,7 +151,7 @@ typename VariableSizedMemoryPool<T, TypeHelper>::Iterator VariableSizedMemoryPoo
 	{
 		std::size_t elementSize = TypeHelper::getSize(current);
 		TypeHelper::destruct(*current);
-		static_cast<char*>(current) += elementSize;
+		current = reinterpret_cast<T*>(reinterpret_cast<char*>(current) + elementSize);
 		m_size -= elementSize;
 		m_elementCount -= 1;
 	}
@@ -209,13 +209,13 @@ std::size_t VariableSizedMemoryPool<T, TypeHelper>::size() const
 }
 
 template<typename T, typename TypeHelper>
-typename T& VariableSizedMemoryPool<T, TypeHelper>::Iterator::operator*()
+T& VariableSizedMemoryPool<T, TypeHelper>::Iterator::operator*()
 {
 	return *(T*)(&(*m_it));
 }
 
 template<typename T, typename TypeHelper>
-typename T* VariableSizedMemoryPool<T, TypeHelper>::Iterator::operator->()
+T* VariableSizedMemoryPool<T, TypeHelper>::Iterator::operator->()
 {
 	return (T*)&(*m_it);
 }
@@ -312,12 +312,12 @@ void VariableSizedMemoryPool<T, TypeHelper>::test()
 	{
 		if (std::rand() < RAND_MAX / 2)
 		{
-			auto it = pool.emplace_back<BigElement>();
+			auto it = pool.template emplace_back<BigElement>();
 			sprintf(it->m_bigBuffer, "This is a big buffer! %d", i);
 		}
 		else
 		{
-			auto it = pool.emplace_back<SmallElement>();
+			auto it = pool.template emplace_back<SmallElement>();
 			sprintf(it->m_smallBuffer, "smbuf %d", i);
 		}
 	}
@@ -354,13 +354,13 @@ void VariableSizedMemoryPool<T, TypeHelper>::test()
 template<typename T>
 void DefaultPoolType<T>::move(void* _dest, void* _src, std::size_t size)
 {
-	static_assert(std::is_convertible<T, VariableSizedMemoryPool<T, DefaultPoolType<T>>::Element>::value == true, "T must be convertable to VariableSizedMemoryPool::Element");
+	static_assert(std::is_convertible<T, typename VariableSizedMemoryPool<T, DefaultPoolType<T>>::Element>::value == true, "T must be convertable to VariableSizedMemoryPool::Element");
 
 	char *dest = (char*)_dest, *src = (char*)_src;
 	char* end = dest + size;
 	while(dest < end)
 	{
-		std::size_t elementSize = reinterpret_cast<VariableSizedMemoryPool<T, DefaultPoolType<T>>::Element*>(src)->m_elementSize;
+		std::size_t elementSize = reinterpret_cast<typename VariableSizedMemoryPool<T, DefaultPoolType<T>>::Element*>(src)->m_elementSize;
 		*reinterpret_cast<T*>(dest) = std::move(*reinterpret_cast<T*>(src));
 
 		dest += elementSize;
@@ -371,14 +371,14 @@ void DefaultPoolType<T>::move(void* _dest, void* _src, std::size_t size)
 template<typename T>
 std::size_t DefaultPoolType<T>::getSize(void* element)
 {
-	static_assert(std::is_convertible<T, VariableSizedMemoryPool<T, DefaultPoolType<T>>::Element>::value == true, "T must be convertable to VariableSizedMemoryPool::Element");
-	return static_cast<VariableSizedMemoryPool<T, DefaultPoolType<T>>::Element*>(element)->m_elementSize;
+	static_assert(std::is_convertible<T, typename VariableSizedMemoryPool<T, DefaultPoolType<T>>::Element>::value == true, "T must be convertable to VariableSizedMemoryPool::Element");
+	return static_cast<typename VariableSizedMemoryPool<T, DefaultPoolType<T>>::Element*>(element)->m_elementSize;
 }
 
 template<typename T>
 void DefaultPoolType<T>::destruct(void* element)
 {
-	static_assert(std::is_convertible<T, VariableSizedMemoryPool<T, DefaultPoolType<T>>::Element>::value == true, "T must be convertable to VariableSizedMemoryPool::Element");
+	static_assert(std::is_convertible<T, typename VariableSizedMemoryPool<T, DefaultPoolType<T>>::Element>::value == true, "T must be convertable to VariableSizedMemoryPool::Element");
 	static_cast<T*>(element)->~T();
 }
 

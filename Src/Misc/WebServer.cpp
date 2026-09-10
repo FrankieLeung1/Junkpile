@@ -2,7 +2,7 @@
 #include "WebServer.h"
 #include "../Misc/Misc.h"
 #include "../imgui/ImGuiManager.h"
-#include "../External/QR-Code-generator/cpp/QRCode.hpp"
+#include "../External/QR-Code-generator/cpp/QrCode.hpp"
 #include "../Rendering/Texture.h"
 
 #pragma warning (push)
@@ -54,7 +54,14 @@ void WebServer::imgui()
     if (started)
     {
         if (ImGui::Button("Visit"))
+        {
+#ifdef _WIN32
             ShellExecute(NULL, L"open", L"http://localhost/", NULL, NULL, SW_SHOWNORMAL);
+#else
+            int r = system("xdg-open http://localhost/ &");
+            (void)r;
+#endif
+        }
 
         ImGui::SameLine();
         ImGui::Button("QR");

@@ -1,8 +1,6 @@
 #include "stdafx.h"
-#ifndef NEWMETA
-
-#include <string>
 #include "Meta.h"
+#ifndef NEWMETA
 #include "Serializer.h"
 #include "../Scripts/ScriptManager.h"
 

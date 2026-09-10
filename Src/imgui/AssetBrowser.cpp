@@ -104,11 +104,17 @@ void AssetBrowser::imgui(bool* open, const char* resPath)
                 }
                 else if (ImGui::Selectable("Edit"))
                 {
+#ifdef _WIN32
                     char workingDirectory[MAX_PATH + 1] = "";
                     GetCurrentDirectoryA(MAX_PATH, workingDirectory);
                     std::string p = stringf("%s/%s/%s", workingDirectory, m_current.m_path.c_str(), current.m_name.c_str());
                     std::wstring wpath = toWideString(p);
                     ShellExecute(NULL, ext == "py" ? L"open" : L"edit", wpath.c_str(), NULL, NULL, SW_SHOWDEFAULT);
+#else
+                    std::string p = stringf("%s/%s", m_current.m_path.c_str(), current.m_name.c_str());
+                    std::string cmd = stringf("xdg-open \"%s\" &", p.c_str());
+                    system(cmd.c_str());
+#endif
                 }
 
                 if (ImGui::Selectable("Copy"))

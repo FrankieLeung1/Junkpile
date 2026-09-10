@@ -43,7 +43,7 @@ public:
 		};
 
 	public:
-		virtual ~Environment() = 0 {};
+		virtual ~Environment() {};
 		virtual const char* getName() const = 0;
 		virtual bool isScript(const char* path) const = 0;
 		virtual bool newScript(Script, const char* debugName) =0;

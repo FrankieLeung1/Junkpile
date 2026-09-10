@@ -1,14 +1,19 @@
 #pragma once
 #pragma warning( push )
 #pragma warning( disable : 4521) // multiple copy constructors specified
-#pragma warning( disable : 4522) // multiple assignment operators specified
+#include <string>
+#include <new>
 
-#include "../Meta/Meta.h"
+namespace Meta {
+	class Object;
+	template<typename T> Object* getMetaIfAvailable();
+}
+
 template<std::size_t BufferSize>
 class AnyWithSize
 {
 protected:
-	template<typename T, bool ptr = std::is_pointer<T>::value, bool v = std::is_same<T, void*>::value, bool c = std::is_const<std::remove_pointer<T>::type>::value>
+	template<typename T, bool ptr = std::is_pointer<T>::value, bool v = std::is_same<T, void*>::value, bool c = std::is_const<typename std::remove_pointer<T>::type>::value>
 	struct IsAssignablePointer : public std::bool_constant<false> {};
 	template<typename T> struct IsAssignablePointer<T, true, false, false> : public std::bool_constant<true>{ };
 
@@ -22,7 +27,7 @@ public:
 
 	void reset();
 
-	template<typename T, bool = std::is_copy_assignable<std::remove_pointer<T>::type>::value, bool = IsAssignablePointer<T>::value> bool isType() const;
+	template<typename T, bool = std::is_copy_assignable<typename std::remove_pointer<T>::type>::value, bool = IsAssignablePointer<T>::value> bool isType() const;
 	template<typename T> T& get();
 	template<typename T> const T& get() const;
 	template<typename T> T* getPtr();
@@ -173,10 +178,10 @@ template<typename T>
 AnyWithSize<BufferSize>& AnyWithSize<BufferSize>::assignT(T t)
 {
 	static_assert(BufferSize >= sizeof(char*), "BufferSize must fit a pointer");
-	using plainT = std::remove_reference<T>::type;
+	using plainT = typename std::remove_reference<T>::type;
 
 	destruct();
-	m_impl = &Impl<plainT, std::is_copy_assignable<std::remove_pointer<plainT>::type>::value, IsAssignablePointer<plainT>::value>::Instance;
+	m_impl = &Impl<plainT, std::is_copy_assignable<typename std::remove_pointer<plainT>::type>::value, IsAssignablePointer<plainT>::value>::Instance;
 	if (BufferSize >= sizeof(plainT))
 	{
 		new(m_buffer) plainT(std::forward<T&&>(t));
@@ -318,7 +323,7 @@ void AnyWithSize<BufferSize>::copyValueFrom(const AnyWithSize<BufferSize>& other
 
 	destruct();
 	m_impl = other.m_impl;
-	memcpy_s(m_buffer, sizeof(m_buffer), newBuffer, sizeof(newBuffer));
+	memcpy(m_buffer, newBuffer, sizeof(m_buffer));
 }
 
 template<std::size_t BufferSize>
@@ -327,7 +332,7 @@ void AnyWithSize<BufferSize>::copyValueFrom(AnyWithSize<BufferSize>&& other)
 	destruct();
 
 	m_impl = other.m_impl;
-	memcpy(m_buffer, other.m_buffer, sizeof(buffer));
+	memcpy(m_buffer, other.m_buffer, sizeof(m_buffer));
 
 	other.m_impl = nullptr;
 	memset(other.m_buffer, 0x00, sizeof(other.m_buffer));
@@ -411,7 +416,7 @@ template<std::size_t BufferSize>
 template<typename T, bool c, bool p>
 Meta::Object* AnyWithSize<BufferSize>::Impl<T, c, p>::getDerefMeta() const
 {
-	return Meta::getMetaIfAvailable<std::remove_pointer<T>::type>();
+	return Meta::getMetaIfAvailable<typename std::remove_pointer<T>::type>();
 }
 
 template<std::size_t BufferSize>

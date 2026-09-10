@@ -42,7 +42,7 @@ public:
 	void bringToFront();
 
 	template<typename Pred>
-	void imguiLoop(Pred& pred);
+	void imguiLoop(Pred&& pred);
 
 public:
 	void drawMainMenuBar();
@@ -80,7 +80,7 @@ inline ImVec2 operator-(const ImVec2& v1, const ImVec2& v2) { return{ v1.x - v2.
 
 // ----------------------- IMPLEMENTATION ----------------------- 
 template<typename Pred>
-void ImGuiManager::imguiLoop(Pred& pred)
+void ImGuiManager::imguiLoop(Pred&& pred)
 {
 	ResourcePtr<FrameworkClass> fc;
 	while (!pred())

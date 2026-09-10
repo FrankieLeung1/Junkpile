@@ -89,7 +89,7 @@ protected:
 class LuaIterator
 {
 public:
-	LuaIterator(LuaTable&);
+	LuaIterator(const LuaTable&);
 	~LuaIterator();
 	
 	bool next();
@@ -314,7 +314,7 @@ template<typename Tuple, std::size_t n> bool LuaArgs<Tuple, void, n>::get(lua_St
 
 template<typename Tuple, std::size_t n> bool LuaArgs<Tuple, void, n>::get(lua_State* s, Tuple& tuple, std::false_type)
 {
-	return LuaArgs<Tuple, std::tuple_element<n, Tuple>::type, n>::get(s, tuple) ? LuaArgs<Tuple, void, n + 1>::get(s, tuple) : false;
+	return LuaArgs<Tuple, typename std::tuple_element<n, Tuple>::type, n>::get(s, tuple) ? LuaArgs<Tuple, void, n + 1>::get(s, tuple) : false;
 }
 
 template<typename Tuple, std::size_t n> bool LuaArgs<Tuple, bool, n>::get(lua_State* s, Tuple& tuple)
@@ -384,7 +384,7 @@ int LuaCFunctionCaller<Tuple, void, Args...>::call(lua_State*, void(*f)(Args...)
 }
 
 template<typename R, typename... Args>
-void pushCFunction(lua_State* s, R(*f)(Args...), std::array<const char*, sizeof...(Args)>& names, std::array<Any, sizeof...(Args)>& defaults)
+void pushCFunction(lua_State* s, R(*f)(Args...), const std::array<const char*, sizeof...(Args)>& names, const std::array<Any, sizeof...(Args)>& defaults)
 {
 	// TODO: names and defaults
 	auto impl = [](lua_State* s)
@@ -405,7 +405,7 @@ void pushCFunction(lua_State* s, R(*f)(Args...), std::array<const char*, sizeof.
 	lua_pushcclosure(s, impl, 1);
 }
 
-template<typename R, typename... Args> void pushCFunction(lua_State* s, R(*f)(Args...), std::array<const char*, sizeof...(Args)>& names)
+template<typename R, typename... Args> void pushCFunction(lua_State* s, R(*f)(Args...), const std::array<const char*, sizeof...(Args)>& names)
 {
 	pushCFunction(s, f, names, std::array < Any, sizeof...(Args)> { });
 }

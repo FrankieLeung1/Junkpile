@@ -3,6 +3,7 @@
 #include "../Resources/ResourceManager.h"
 #include "../Misc/Misc.h"
 #include "../ECS/ECS.h"
+#include "../Meta/Meta.h"
 
 class SpriteData;
 class SpriteManager;

@@ -77,9 +77,9 @@ void ModelSystem::update(float delta)
 
 		//  m_indexCount, m_instanceCount, m_firstIndex, m_vertexOffset, m_firstInstance
 		if (data->m_indexCount)
-			unit.in({ (uint32_t)data->m_indexCount, 1, 0, 0, 0 });
+			unit.in(Rendering::Unit::DrawIndexed{ (uint32_t)data->m_indexCount, 1, 0, 0, 0 });
 		else
-			unit.in({ (uint32_t)data->m_vertexCount, 1, 0, 0 });
+			unit.in(Rendering::Unit::Draw{ (uint32_t)data->m_vertexCount, 1, 0, 0 });
 
 		unit.submit();
 	}

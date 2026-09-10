@@ -296,7 +296,11 @@ static void ImGui_ImplGlfw_UpdateMousePosAndButtons()
     for (int i = 0; i < IM_ARRAYSIZE(io.MouseDown); i++)
     {
         // If a mouse press event came, always pass it as "mouse held this frame", so we don't miss click-release events that are shorter than 1 frame.
+#ifdef _WIN32
         io.MouseDown[i] = g_MouseJustPressed[i] || (::GetKeyState(VK_LBUTTON + i) & 0x80) != 0;
+#else
+        io.MouseDown[i] = g_MouseJustPressed[i] || (glfwGetMouseButton(g_Window, i) != 0);
+#endif
         g_MouseJustPressed[i] = false;
     }
 
@@ -324,11 +328,16 @@ static void ImGui_ImplGlfw_UpdateMousePosAndButtons()
 				if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
 				{
 					// Multi-viewport mode: mouse position in OS absolute coordinates (io.MousePos is (0,0) when the mouse is on the upper-left of the primary monitor)
+#ifdef _WIN32
 					POINT p;
 					GetCursorPos(&p);
 					mouse_x = p.x;
 					mouse_y = p.y;
 					io.MousePos = ImVec2((float)mouse_x, (float)mouse_y);
+#else
+					glfwGetCursorPos(window, &mouse_x, &mouse_y);
+					io.MousePos = ImVec2((float)mouse_x, (float)mouse_y);
+#endif
 				}
 				else
 				{
@@ -337,10 +346,12 @@ static void ImGui_ImplGlfw_UpdateMousePosAndButtons()
 					io.MousePos = ImVec2((float)mouse_x, (float)mouse_y);
 				}
 			}
+#ifdef _WIN32
 			for (int i = 0; i < IM_ARRAYSIZE(io.MouseDown); i++)
 				io.MouseDown[i] |= (::GetKeyState(VK_LBUTTON + i) & 0x80) != 0;
 
             io.MouseDown[ImGuiMouseButton_Middle] = io.MouseDown[ImGuiMouseButton_Middle + 1]; // My mouse (G604) uses (VK_LBUTTON + 1) as hold
+#endif
 		}
 
         // (Optional) When using multiple viewports: set io.MouseHoveredViewport to the viewport the OS mouse cursor is hovering.
@@ -514,9 +525,11 @@ static void ImGui_ImplGlfw_CreateWindow(ImGuiViewport* viewport)
     data->Window = glfwCreateWindow((int)viewport->Size.x, (int)viewport->Size.y, "No Title Yet", NULL, share_window);
     data->WindowOwned = true;
     viewport->PlatformHandle = (void*)data->Window;
+#ifdef _WIN32
     SetWindowPos(glfwGetWin32Window(data->Window), (viewport->Flags & ImGuiViewportFlags_TopMost) ? HWND_TOPMOST : HWND_NOTOPMOST, (int)viewport->Pos.x, (int)viewport->Pos.y, (int)viewport->Size.x, (int)viewport->Size.y, SWP_SHOWWINDOW);
-    //SetWindowPos(glfwGetWin32Window(data->Window), 0, (int)viewport->Pos.x, (int)viewport->Pos.y, 0, 0, SWP_SHOWWINDOW);
-    //glfwSetWindowPos(data->Window, (int)viewport->Pos.x, (int)viewport->Pos.y);
+#else
+    glfwSetWindowPos(data->Window, (int)viewport->Pos.x, (int)viewport->Pos.y);
+#endif
 
     // Install callbacks for secondary viewports
     glfwSetMouseButtonCallback(data->Window, ImGui_ImplGlfw_MouseButtonCallback);
@@ -609,16 +622,20 @@ static void ImGui_ImplGlfw_ShowWindow(ImGuiViewport* viewport)
 
 static ImVec2 ImGui_ImplGlfw_GetWindowPos(ImGuiViewport* viewport)
 {
-    ImGuiViewportDataGlfw* data = (ImGuiViewportDataGlfw*)viewport->PlatformUserData;
     int x = 0, y = 0;
+#ifdef _WIN32
+    ImGuiViewportDataGlfw* data = (ImGuiViewportDataGlfw*)viewport->PlatformUserData;
     glfwGetWindowPos(data->Window, &x, &y);
+#endif
     return ImVec2((float)x, (float)y);
 }
 
 static void ImGui_ImplGlfw_SetWindowPos(ImGuiViewport* viewport, ImVec2 pos)
 {
+#ifdef _WIN32
     ImGuiViewportDataGlfw* data = (ImGuiViewportDataGlfw*)viewport->PlatformUserData;
     glfwSetWindowPos(data->Window, (int)pos.x, (int)pos.y);
+#endif
 }
 
 static ImVec2 ImGui_ImplGlfw_GetWindowSize(ImGuiViewport* viewport)

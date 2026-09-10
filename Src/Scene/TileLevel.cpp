@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "TileLevel.h"
 #include "imgui/imgui.h"
-#include "../imgui/ImguiManager.h"
+#include "../imgui/ImGuiManager.h"
 
 TileLevel::TileLevel()
 {

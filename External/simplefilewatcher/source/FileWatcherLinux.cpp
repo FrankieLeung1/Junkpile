@@ -74,14 +74,18 @@ namespace FW
 	//--------
 	WatchID FileWatcherLinux::addWatch(const String& directory, FileWatchListener* watcher, bool recursive)
 	{
-		int wd = inotify_add_watch (mFD, directory.c_str(), 
+		std::string dirStr(directory.begin(), directory.end());
+		int wd = inotify_add_watch (mFD, dirStr.c_str(), 
 			IN_CLOSE_WRITE | IN_MOVED_TO | IN_CREATE | IN_MOVED_FROM | IN_DELETE);
 		if (wd < 0)
 		{
 			if(errno == ENOENT)
 				throw FileNotFoundException(directory);
 			else
-				throw Exception(strerror(errno));
+			{
+				std::string err = strerror(errno);
+				throw Exception(String(err.begin(), err.end()));
+			}
 
 //			fprintf (stderr, "Error: %s\n", strerror(errno));
 //			return -1;
@@ -152,7 +156,8 @@ namespace FW
 				struct inotify_event *pevent = (struct inotify_event *)&buff[i];
 
 				WatchStruct* watch = mWatches[pevent->wd];
-				handleAction(watch, pevent->name, pevent->mask);
+				std::string n(pevent->name);
+				handleAction(watch, String(n.begin(), n.end()), pevent->mask);
 				i += sizeof(struct inotify_event) + pevent->len;
 			}
 		}

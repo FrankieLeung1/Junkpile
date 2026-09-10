@@ -521,7 +521,7 @@ LuaTableResource::LuaTableLoader* LuaTableResource::createLoader(const char* pat
 	return new LuaTableLoader(path, flags);
 }
 
-LuaIterator::LuaIterator(LuaTable& table) :
+LuaIterator::LuaIterator(const LuaTable& table) :
 m_state(table.m_lua)
 {
 	table.pushTable();

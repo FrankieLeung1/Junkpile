@@ -13,11 +13,13 @@
 // Read comments in imgui_impl_vulkan.h.
 
 #include "imgui/imgui.h"
+#ifdef _WIN32
 #include <Windows.h>
 #include <WinUser.h>
 
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
+#endif
 
 #include "../imgui/imgui_impl_glfw.h"
 #include "../imgui/imgui_impl_vulkan.h"
@@ -36,10 +38,12 @@
 //#define IMGUI_VULKAN_DEBUG_REPORT
 #endif
 
+#ifdef _WIN32
 // Tray Icon Declarations
 const UINT NID_ICOID = 500; // icon id
 const UINT NID_CBMSG = 600; // message id
 static const GUID NID_GUID = { 0x4ddd3bb1, 0xa0be, 0x42d0,{ 0x8b, 0xad, 0x17, 0xd8, 0xf5, 0xc6, 0xf6, 0xb9 } }; // {4DDD3BB1-A0BE-42D0-8BAD-17D8F5C6F6B9}
+#endif
 
 
 static VkAllocationCallbacks*   g_Allocator = NULL;
@@ -234,6 +238,7 @@ void VulkanFramework::SetupVulkan(const char** extensions, uint32_t extensions_c
 	//g_DescriptorPool = m_device->getPersistentDescriptorPool();
 }
 
+#ifdef _WIN32
 static LONG_PTR oldProc;
 static LRESULT CALLBACK windowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
@@ -258,6 +263,7 @@ static LRESULT CALLBACK windowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
 
 	return CallWindowProc((WNDPROC)oldProc, hWnd, uMsg, wParam, lParam);
 }
+#endif
 
 int VulkanFramework::initImGui(AppType type)
 {
@@ -508,22 +514,45 @@ void VulkanFramework::update()
 	glfwPollEvents();
 
 	InputManager* inputs = ResourcePtr<InputManager>().get();
+#ifdef _WIN32
 	BYTE keyboardState[256];
 	GetKeyboardState(keyboardState);	
 	for (int i = 0; i < countof(keyboardState); ++i)
 	{
 		inputs->setIsDown(i, (keyboardState[i] & 0xF0) != 0);
 	}
+#else
+	if (m_window)
+	{
+		inputs->setIsDown(VK_LBUTTON, glfwGetMouseButton(m_window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS);
+		inputs->setIsDown(VK_RBUTTON, glfwGetMouseButton(m_window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS);
+		inputs->setIsDown(VK_MBUTTON, glfwGetMouseButton(m_window, GLFW_MOUSE_BUTTON_MIDDLE) == GLFW_PRESS);
+		inputs->setIsDown(VK_CONTROL, (glfwGetKey(m_window, GLFW_KEY_LEFT_CONTROL) == GLFW_PRESS) || (glfwGetKey(m_window, GLFW_KEY_RIGHT_CONTROL) == GLFW_PRESS));
+		inputs->setIsDown(VK_LSHIFT, glfwGetKey(m_window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS);
+		inputs->setIsDown(VK_SHIFT, (glfwGetKey(m_window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS) || (glfwGetKey(m_window, GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS));
+		inputs->setIsDown(VK_F1, glfwGetKey(m_window, GLFW_KEY_F1) == GLFW_PRESS);
+		inputs->setIsDown(VK_F2, glfwGetKey(m_window, GLFW_KEY_F2) == GLFW_PRESS);
+		for (int c = 'A'; c <= 'Z'; ++c)
+			inputs->setIsDown(c, glfwGetKey(m_window, c) == GLFW_PRESS);
+		for (int c = '0'; c <= '9'; ++c)
+			inputs->setIsDown(c, glfwGetKey(m_window, c) == GLFW_PRESS);
+		inputs->setIsDown(VK_SPACE, glfwGetKey(m_window, GLFW_KEY_SPACE) == GLFW_PRESS);
+		inputs->setIsDown(VK_ESCAPE, glfwGetKey(m_window, GLFW_KEY_ESCAPE) == GLFW_PRESS);
+	}
+#endif
 	inputs->emitEvents();
 
 	int focused = glfwGetWindowAttrib(m_window, GLFW_FOCUSED) && !ImGui::GetIO().WantTextInput;
 	inputs->setHasFocus(focused != 0);
 
+	ImGuiIO& io = ImGui::GetIO();
+#ifdef _WIN32
 	int posX = 0, posY = 0;
 	glfwGetWindowPos(m_window, &posX, &posY);
-
-	ImGuiIO& io = ImGui::GetIO();
 	inputs->setCursorPos(io.MousePos.x - posX, io.MousePos.y - posY);
+#else
+	inputs->setCursorPos(io.MousePos.x, io.MousePos.y);
+#endif
 	inputs->setMouseWheel(io.MouseWheel);
 	for (int i = 0; i < countof(io.MouseClicked); i++)
 		inputs->setMouseData(i, io.MouseDownDuration[i] >= 0.0f, io.MouseClicked[i], io.MouseReleased[i], io.MouseDoubleClicked[i]);
@@ -533,6 +562,9 @@ void VulkanFramework::update()
 		if (glfwGetWindowMonitor(m_window) == nullptr)
 		{
 			// fullscreen
+#if GLFW_VERSION_MAJOR >= 3 && GLFW_VERSION_MINOR >= 4
+			if (glfwGetPlatform() != GLFW_PLATFORM_WAYLAND)
+#endif
 			glfwGetWindowPos(m_window, &m_winDimensions[0], &m_winDimensions[1]);
 			glfwGetWindowSize(m_window, &m_winDimensions[2], &m_winDimensions[3]);
 
@@ -634,6 +666,9 @@ void VulkanFramework::setPip(int quad, bool disableGui)
 	{
 		if (m_pip == 4)
 		{
+#if GLFW_VERSION_MAJOR >= 3 && GLFW_VERSION_MINOR >= 4
+			if (glfwGetPlatform() != GLFW_PLATFORM_WAYLAND)
+#endif
 			glfwGetWindowPos(m_window, &m_prePIP.m_x, &m_prePIP.m_y);
 			glfwGetWindowSize(m_window, &m_prePIP.m_width, &m_prePIP.m_height);
 		}
@@ -683,7 +718,11 @@ const char* VulkanFramework::getWindowTitle() const
 
 std::size_t VulkanFramework::getWindowHandle() const
 {
+#ifdef _WIN32
 	return (std::size_t)glfwGetWin32Window(m_window);
+#else
+	return 0;
+#endif
 }
 
 void VulkanFramework::onIconify(GLFWwindow* window, bool b)
@@ -699,10 +738,17 @@ void VulkanFramework::onIconify(GLFWwindow* window, bool b)
 
 glm::vec4 VulkanFramework::getDesktopRect() const
 {
+#ifdef _WIN32
 	RECT rect;
 	LOG_IF_F(ERROR, !SystemParametersInfo(SPI_GETWORKAREA, 0, &rect, 0), "SystemParametersInfo(SPI_GETWORKAREA) failed\n");
 
 	return { (float)rect.left, (float)rect.top, (float)rect.right, (float)rect.bottom };
+#else
+	const GLFWvidmode* mode = glfwGetVideoMode(glfwGetPrimaryMonitor());
+	if (mode)
+		return { 0.0f, 0.0f, (float)mode->width, (float)mode->height };
+	return { 0.0f, 0.0f, 1920.0f, 1080.0f };
+#endif
 }
 
 void VulkanFramework::scrollCallback(GLFWwindow* window, double xoffset, double yoffset)
@@ -761,6 +807,7 @@ void VulkanFramework::CleanupVulkan()
 
 void VulkanFramework::CleanupVulkanWindow()
 {
+#ifdef _WIN32
 	if (m_hasSystemTray)
 	{
 		NOTIFYICONDATA	nid = { 0 };		// Data fields	
@@ -770,6 +817,7 @@ void VulkanFramework::CleanupVulkanWindow()
 		//nid.guidItem = NID_GUID;
 		Shell_NotifyIcon(NIM_DELETE, &nid);
 	}
+#endif
 	ImGui_ImplVulkanH_DestroyWindow(g_Instance, g_Device, &g_MainWindowData, g_Allocator);
 }
 

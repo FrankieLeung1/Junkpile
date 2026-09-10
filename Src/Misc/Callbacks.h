@@ -86,10 +86,10 @@ public:
 
 protected:
 	Functor m_fn;
-	friend typename Base;
+	friend Base;
 };
 
-void functionTest();
+inline void functionTest();
 
 // For generic types that are functors, delegate to its 'operator()'
 template <typename FunctionType, typename T>
@@ -172,7 +172,7 @@ template<typename R, typename... Args>
 template<typename FunctionPtr, typename UserData>
 BasicFunction<R, Args...>::CallerImpl<FunctionPtr, UserData>::CallerImpl(FunctionPtr Functor): m_fn(Functor)
 {
-	strcpy_s(m_d, "test");
+	strcpy_s(this->m_d, "test");
 }
 
 template<typename R, typename... Args>
@@ -244,7 +244,7 @@ void FunctionBase<R, Args...>::PoolHelper::destruct(void* f)
 
 template<typename Signature, typename Functor>
 Function<Signature, Functor>::Function():
-Base(&Base::involve<Signature, Functor>)
+Base(&Base::template involve<Signature, Functor>)
 {
 
 }
@@ -252,7 +252,7 @@ Base(&Base::involve<Signature, Functor>)
 
 template<typename Signature, typename Functor>
 Function<Signature, Functor>::Function(Functor f):
-Base(&Base::involve<Signature, Functor>),
+Base(&Base::template involve<Signature, Functor>),
 m_fn(f)
 {
 
@@ -276,7 +276,7 @@ std::size_t Function<Signature, Functor>::getSizeNeeded() const
 	return sizeof(Function<Signature, Functor>);
 }
 
-static void functionTest()
+inline void functionTest()
 {
 	auto f = makeFunction([](void*, int) { LOG_F(INFO, "success\n"); });
 	FunctionBase<void, void*, int>* base = &f;

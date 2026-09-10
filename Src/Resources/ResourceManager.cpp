@@ -243,7 +243,7 @@ void ResourceManager::update()
 		dest->m_reload = (e.m_resourceData->m_reloadedResource != nullptr);
 		
 		ResourceData* data = dest->m_resourceData;
-		if (!data->m_reloader)
+		if (!data->m_reloader && e.m_loader)
 			data->m_reloader = e.m_loader->createReloader();
 
 		if (data->m_reloadedResource)

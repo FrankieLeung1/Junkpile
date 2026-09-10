@@ -1,6 +1,8 @@
 #include "stdafx.h"
+#ifdef _WIN32
 #include <vld.h>
 #include <Windows.h>
+#endif
 #include "../Threading/ThreadPool.h"
 #include "../imgui/ImGuiManager.h"
 #include "../Managers/TimeManager.h"
@@ -27,7 +29,9 @@
 #include "../Scripts/Python.h"
 #include "../Meta/LuaRegisterer.h"
 #include "../Framework/VulkanFramework.h"
+#ifdef COMPILE_MULTIPLAYER
 #include "../Multiplayer/MultiplayerManager.h"
+#endif
 #include "../Meta/Meta.h"
 #include "../Misc/Any.h"
 #include "../Rendering/Shader.h"
@@ -85,11 +89,18 @@ static void standaloneDemo(std::function<void(float)>& update, std::function<voi
 	ResourcePtr<TestManager> tests;
 }
 
+#ifdef _WIN32
 int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShowCmd)
 {
 	//_CrtSetDbgFlag(_CRTDBG_ALLOC_MEM_DF | _CRTDBG_CHECK_EVERY_1024_DF);
 	loguru::init(__argc, __argv);
 	initLoggingForVisualStudio("App.log");
+#else
+int main(int argc, char** argv)
+{
+	loguru::init(argc, argv);
+	initLoggingForVisualStudio("App.log");
+#endif
 
 	VulkanFramework::AppType type = VulkanFramework::AppType::MainWindow;
 #ifdef STANDALONE_TOOLS

@@ -33,7 +33,6 @@ public:
 	const ModelData* getModelData(const Model&) const;
 
 protected:
-	struct ModelData;
 	void onModelDataLoaded(ModelData*);
 	void loadFBX(ModelData*) const;
 

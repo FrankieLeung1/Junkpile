@@ -41,7 +41,7 @@ namespace Meta
 	protected:
 		void prepareForValue();
 		void addIndents();
-		std::string sanitizeForKey(std::string&) const;
+		std::string sanitizeForKey(const std::string&) const;
 		void modifyIndent(int offset);
 
 	protected:

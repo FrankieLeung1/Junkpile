@@ -584,7 +584,7 @@ void Device::updateObject(const std::vector<vk::WriteDescriptorSet>& info)
 
 void Device::destroyObject(vk::RenderPass pass)
 {
-	for (auto& it = m_objects.begin(); it != m_objects.end(); ++it)
+	for (auto it = m_objects.begin(); it != m_objects.end(); ++it)
 	{
 		auto* rp = it->second.getPtr<vk::RenderPass>();
 		if (rp  && *rp == pass)

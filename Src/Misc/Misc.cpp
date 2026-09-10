@@ -1,7 +1,9 @@
 #include "stdafx.h"
 #include "Misc.h"
-#include "xxhash/xxhash.h"
+#include "xxHash/xxhash.h"
+#ifdef _WIN32
 #include <shellapi.h>
+#endif
 
 void logToOutput(void*, const loguru::Message& message)
 {
@@ -24,17 +26,21 @@ void logToOutput(void*, const loguru::Message& message)
 #endif
 }
 
+#ifdef _WIN32
 LONG CALLBACK unhandledExceptionFilter(EXCEPTION_POINTERS* pointers)
 {
 	LOG_F(0, loguru::get_error_context().c_str());
 	return EXCEPTION_EXECUTE_HANDLER;
 }
+#endif
 
 void initLoggingForVisualStudio(const char* logname)
 {
 	loguru::g_internal_verbosity = loguru::Verbosity_9;
+#ifdef _WIN32
 	SetUnhandledExceptionFilter(unhandledExceptionFilter);
 	loguru::add_callback("VisualStudio", &logToOutput, nullptr, loguru::Verbosity_INFO);
+#endif
 	loguru::add_file(logname, loguru::Append, loguru::Verbosity_MAX);
 }
 
@@ -81,11 +87,11 @@ std::wstring toWideString(const std::string& s)
 	return converter.from_bytes(s);
 }
 
-std::string escape(std::string& s)
+std::string escape(const std::string& s)
 {
 	const char* escapedChars = "\"";
 	if (s.find(escapedChars, 0) == std::string::npos)
-		return std::move(s);
+		return s;
 
 	std::stringstream ss;
 	for (auto ch = s.begin(); ch != s.end(); ++ch)

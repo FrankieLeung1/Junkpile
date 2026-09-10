@@ -1,10 +1,12 @@
 #pragma once
-
+#include <typeinfo>
+#include <vector>
+#include <limits>
 #include "../Misc/Callbacks.h"
+#include "../Misc/Any.h"
+#include "../Misc/Misc.h"
 
 class StringView;
-template<std::size_t BufferSize> class AnyWithSize;
-typedef AnyWithSize<8> Any;
 //namespace NewMeta
 namespace Meta
 {
@@ -23,8 +25,8 @@ namespace Meta
 		virtual int visit(const char* name, float*) = 0;
 		virtual int visit(const char* name, std::string*) = 0;
 		virtual int visit(const char* name, void** object, const Object&) = 0;
-		virtual int visit(const char* name, const char*& v) { return visit(name, (std::string&)std::string(v ? v : "")); }
-		virtual int visit(const char* name, StringView& v) { std::string s = v; auto r = visit(name, (std::string&)s); return r; }
+		virtual int visit(const char* name, const char*& v) { std::string s = v ? v : ""; return visit(name, &s); }
+		virtual int visit(const char* name, StringView& v) { std::string s = v; return visit(name, &s); }
 		// TODO: pointer-to-array? you monster!
 
 		virtual int startObject(const char* name, void* v, const Object& objectInfo) = 0;
@@ -39,7 +41,7 @@ namespace Meta
 		virtual int startFunctionObject(const char* name, bool hasReturn) = 0;
 		virtual int endFunctionObject() = 0;
 
-		virtual std::shared_ptr<Visitor> callbackToPreviousFunctionObject(int& id) { return false; }
+		virtual std::shared_ptr<Visitor> callbackToPreviousFunctionObject(int& id) { return nullptr; }
 		virtual int startCallback(int id) { return -1; }
 		virtual int endCallback() { return -1; }
 	};
@@ -105,7 +107,7 @@ namespace Meta
 	class MemberVariable
 	{
 	public:
-		virtual ~MemberVariable() =0 {};
+		virtual ~MemberVariable() {};
 		virtual void* get(void* instance) =0;
 		virtual void* getTypeInstance() const =0;
 		virtual StringView getName() const =0;
@@ -138,7 +140,7 @@ namespace Meta
 	class Function
 	{
 	public:
-		virtual ~Function() = 0 { };
+		virtual ~Function() { };
 		virtual Any callWithVisitor(void* instance, Visitor* v, int argCount);
 		virtual Any callWithVisitor(Visitor* v, int argCount);
 		virtual int visit(Visitor*) =0;
@@ -340,7 +342,7 @@ namespace Meta
 		return *this;
 	}
 
-	template<typename T, typename R, typename std::enable_if<!std::is_void<R>::value, int>::type, typename... Args> R Object::call(const char* name, Args...)
+	template<typename T, typename R, typename std::enable_if<!std::is_void<R>::value, int>::type, typename... Args> R Object::call(const char* name, Args... args)
 	{
 		for (Any& any : m_members)
 		{
@@ -348,7 +350,7 @@ namespace Meta
 				continue;
 
 			Function* f = any.get<Function*>();
-			if (strcmp(f->getName(), name) == 0)
+			if (f->m_name == name)
 			{
 				if (f->getTypeInstance() == StaticFunction<R, Args...>::s_typeInstance)
 				{
@@ -370,7 +372,7 @@ namespace Meta
 				continue;
 
 			Function* f = any.get<Function*>();
-			if (strcmp(f->getName(), name) == 0)
+			if (f->m_name == name)
 			{
 				if (f->getTypeInstance() == StaticFunction< R, Args...>::s_typeInstance)
 				{
@@ -383,7 +385,7 @@ namespace Meta
 		LOG_F(FATAL, "Failed to find function %s\n", name);
 	}
 
-	template<typename T, typename R, typename std::enable_if<!std::is_void<R>::value, int>::type, typename... Args> R Object::call(const char* name, T* instance, Args...)
+	template<typename T, typename R, typename std::enable_if<!std::is_void<R>::value, int>::type, typename... Args> R Object::call(const char* name, T* instance, Args... args)
 	{
 		for (Any& any : m_members)
 		{
@@ -391,7 +393,7 @@ namespace Meta
 				continue;
 
 			Function* f = any.get<Function*>();
-			if (strcmp(f->getName(), name) == 0)
+			if (f->m_name == name)
 			{
 				if (f->getTypeInstance() == StaticFunction< R, Args...>::s_typeInstance)
 				{
@@ -405,7 +407,7 @@ namespace Meta
 		return R{};
 	}
 
-	template<typename T, typename R, typename std::enable_if<std::is_void<R>::value, int>::type, typename... Args> void Object::call(const char* name, T* instance, Args...)
+	template<typename T, typename R, typename std::enable_if<std::is_void<R>::value, int>::type, typename... Args> void Object::call(const char* name, T* instance, Args... args)
 	{
 		for (Any& any : m_members)
 		{
@@ -413,9 +415,9 @@ namespace Meta
 				continue;
 
 			Function* f = any.get<Function*>();
-			if (strcmp(f->getName(), name) == 0)
+			if (f->m_name == name)
 			{
-				if (f->getTypeInstance() == Method<T, R, Args...>::s_typeInstance)
+				if (f->getTypeInstance() == Method<T, false, R, Args...>::s_typeInstance)
 				{
 					std::tuple<Args...> t(args...);
 					HERE;
@@ -452,33 +454,6 @@ namespace Meta
 		return Meta::getMetaIfAvailable<V>();
 	}
 
-	template<typename T, bool isConst, typename R, typename... Args>
-	Any MethodCallable<T, isConst, R, Args...>::callWithVisitor(void* instance, Visitor* v, int argCount)
-	{
-		if (argCount > sizeof...(Args) || argCount < sizeof...(Args) - m_defaults.size())
-			return CallFailure();
-
-		T* c = static_cast<T*>(instance);
-		std::tuple<typename std::decay<Args>::type...> args;
-		TypeVisitor<Args...>::visit(v, args, &m_defaults);
-		if(isConst) return callWithTuple(instance, m_ptrConst, args);
-		else		return callWithTuple(instance, m_ptr, args);
-	}
-
-	template<typename T, bool isConst, typename... Args>
-	Any MethodCallable<T, isConst, void, Args...>::callWithVisitor(void* instance, Visitor* v, int argCount)
-	{
-		if (argCount > sizeof...(Args) || argCount < sizeof...(Args) - m_defaults.size())
-			return CallFailure();
-
-		T* c = static_cast<T*>(instance);
-		std::tuple<typename std::decay<Args>::type...> args;
-		TypeVisitor<Args...>::visit(v, args, &m_defaults);
-		if (isConst)	callWithTupleNoReturn(instance, m_ptrConst, args);
-		else			callWithTupleNoReturn(instance, m_ptr, args);
-		return nullptr;
-	}
-
 	template<typename... Ts> struct TypeVisitor;
 	template<typename T, typename... Ts> struct TypeVisitor<T, Ts...> { 
 		static int visit(Visitor* v, const char** argNames, Any* defaults, std::size_t defaultCount);
@@ -493,9 +468,9 @@ namespace Meta
 
 	template<typename T, int type> struct TypeVisitorSpecial;
 	template<typename T> constexpr bool TTypeException() { return std::is_same<StringView, T>::value || std::is_same<std::string, T>::value; }
-	template<typename T> constexpr int TType() { if (TTypeException<T>()) return 2; else if (std::is_class<std::remove_reference<T>::type>::value) return 0; else if (std::is_class<std::remove_pointer<T>::type>::value) return 1; else return 2; }
-	template<typename T> struct TypeVisitorSpecial<T, 0> { static int visit(Visitor* v, T& value, const char* name) { return v->visit(name, (void*)&value, getMeta<std::decay<T>::type>()); } };
-	template<typename T> struct TypeVisitorSpecial<T, 1> { static int visit(Visitor* v, T& value, const char* name) { return v->visit(name, value, getMeta<std::remove_pointer<T>::type>()); } };
+	template<typename T> constexpr int TType() { if (TTypeException<T>()) return 2; else if (std::is_class<typename std::remove_reference<T>::type>::value) return 0; else if (std::is_class<typename std::remove_pointer<T>::type>::value) return 1; else return 2; }
+	template<typename T> struct TypeVisitorSpecial<T, 0> { static int visit(Visitor* v, T& value, const char* name) { return v->visit(name, (void*)&value, getMeta<typename std::decay<T>::type>()); } };
+	template<typename T> struct TypeVisitorSpecial<T, 1> { static int visit(Visitor* v, T& value, const char* name) { return v->visit(name, value, getMeta<typename std::remove_pointer<T>::type>()); } };
 	template<typename T> struct TypeVisitorSpecial<T, 2> { static int visit(Visitor* v, T& value, const char* name) { return v->visit(name, value); } };
 	template<> struct TypeVisitorSpecial<void, 2> { static int visit(Visitor* v, void* value, const char* name) { return 0; } };
 
@@ -506,7 +481,7 @@ namespace Meta
 		if (sizeof...(Ts) < defaultCount)
 		{
 			Any& t = defaults[defaultCount - (sizeof...(Ts) + 1)];
-			r = TypeVisitorSpecial<T, TType<T>()>::visit(v, t.get<std::decay<T>::type>(), argNames ? *argNames : nullptr);
+			r = TypeVisitorSpecial<T, TType<T>()>::visit(v, t.get<typename std::decay<T>::type>(), argNames ? *argNames : nullptr);
 			//r = v->visit(argNames ? *argNames : nullptr, t.get<T>());
 		}
 		else
@@ -532,8 +507,8 @@ namespace Meta
 			const std::size_t defaultsIndex = (defaults->size() - std::tuple_size<Tuple>::value) + tupleIndex;
 			if (defaultsIndex < defaults->size())
 			{
-				CHECK_F(defaults->at(defaultsIndex).isType<std::decay<T>::type>());
-				std::get<tupleIndex>(t) = defaults->at(defaultsIndex).get<std::decay<T>::type>();
+				CHECK_F(defaults->at(defaultsIndex).isType<typename std::decay<T>::type>());
+				std::get<tupleIndex>(t) = defaults->at(defaultsIndex).get<typename std::decay<T>::type>();
 			}
 			else
 				return r;
@@ -577,7 +552,7 @@ namespace Meta
 	template<typename T, bool isConst, typename R, typename... Args>
 	int Method<T, isConst, R, Args...>::visit(Visitor* v)
 	{
-		int r = v->startFunction(m_name.c_str(), std::is_void<R>::value, false);
+		int r = v->startFunction(this->m_name.c_str(), std::is_void<R>::value, false);
 		if (r == 0)
 		{
 			if (!std::is_void<R>::value)
@@ -586,7 +561,7 @@ namespace Meta
 				TypeVisitor<R>::visit(v, &name, nullptr, 0);
 			}
 
-			TypeVisitor<Args...>::visit(v, sizeof...(Args) == 0 ? nullptr : &m_names[0], nullptr, 0);
+			TypeVisitor<Args...>::visit(v, sizeof...(Args) == 0 ? nullptr : &this->m_names[0], nullptr, 0);
 			v->endFunction();
 		}
 
@@ -602,48 +577,75 @@ namespace Meta
 	template<typename T, bool isConst, typename R, typename... Args>
 	const char* Method<T, isConst, R, Args...>::getPtrType() const
 	{
-		return isConst ? typeid(m_ptrConst).name() : typeid(m_ptr).name();
+		return isConst ? typeid(this->m_ptrConst).name() : typeid(this->m_ptr).name();
+	}
+
+	template<typename T, bool isConst, typename R, typename... Args>
+	Any MethodCallable<T, isConst, R, Args...>::callWithVisitor(void* instance, Visitor* v, int argCount)
+	{
+		if (argCount > sizeof...(Args) || argCount < sizeof...(Args) - this->m_defaults.size())
+			return CallFailure();
+
+		T* c = static_cast<T*>(instance);
+		std::tuple<typename std::decay<Args>::type...> args;
+		TypeVisitor<Args...>::visit(v, args, &this->m_defaults);
+		if(isConst) return callWithTuple(instance, this->m_ptrConst, args);
+		else		return callWithTuple(instance, this->m_ptr, args);
+	}
+
+	template<typename T, bool isConst, typename... Args>
+	Any MethodCallable<T, isConst, void, Args...>::callWithVisitor(void* instance, Visitor* v, int argCount)
+	{
+		if (argCount > sizeof...(Args) || argCount < sizeof...(Args) - this->m_defaults.size())
+			return CallFailure();
+
+		T* c = static_cast<T*>(instance);
+		std::tuple<typename std::decay<Args>::type...> args;
+		TypeVisitor<Args...>::visit(v, args, &this->m_defaults);
+		if (isConst)	callWithTupleNoReturn(instance, this->m_ptrConst, args);
+		else			callWithTupleNoReturn(instance, this->m_ptr, args);
+		return nullptr;
 	}
 
 	template<typename R, typename... Args>
 	Any StaticFunction<R, Args...>::callWithVisitor(void* instance, Visitor* v, int argCount)
 	{
-		return callWithVisitor(v, argCount);
+		return this->callWithVisitor(v, argCount);
 	}
 
 	template<typename R, typename... Args>
 	Any StaticFunction<R, Args...>::callWithVisitor(Visitor* v, int argCount)
 	{
-		if (argCount > sizeof...(Args) || argCount < sizeof...(Args) - m_defaults.size())
+		if (argCount > sizeof...(Args) || argCount < sizeof...(Args) - this->m_defaults.size())
 			return CallFailure();
 
 		std::tuple<typename std::decay<Args>::type...> args;
-		TypeVisitor<Args...>::visit(v, args, &m_defaults);
-		return callWithTuple(m_ptr, args);
+		TypeVisitor<Args...>::visit(v, args, &this->m_defaults);
+		return callWithTuple(this->m_ptr, args);
 	}
 
 	template<typename... Args>
 	Any StaticFunction<void, Args...>::callWithVisitor(void* instance, Visitor* v, int argCount)
 	{
-		return callWithVisitor(v, argCount);
+		return this->callWithVisitor(v, argCount);
 	}
 
 	template<typename... Args>
 	Any StaticFunction<void, Args...>::callWithVisitor(Visitor* v, int argCount)
 	{
-		if (argCount > sizeof...(Args) || argCount < sizeof...(Args) - m_defaults.size())
+		if (argCount > sizeof...(Args) || argCount < sizeof...(Args) - this->m_defaults.size())
 			return CallFailure();
 
 		std::tuple<typename std::decay<Args>::type...> args;
-		TypeVisitor<Args...>::visit(v, args, &m_defaults);
-		callWithTupleNoReturn(m_ptr, args);
+		TypeVisitor<Args...>::visit(v, args, &this->m_defaults);
+		callWithTupleNoReturn(this->m_ptr, args);
 		return nullptr;
 	}
 
 	template<typename R, typename... Args>
 	int StaticFunctionBase<R, Args...>::visit(Visitor* v)
 	{
-		int r = v->startFunction(m_name.c_str(), std::is_void<R>::value, m_isConstructor);
+		int r = v->startFunction(this->m_name.c_str(), std::is_void<R>::value, this->m_isConstructor);
 		if (r == 0)
 		{
 			if (!std::is_void<R>::value)
@@ -652,7 +654,7 @@ namespace Meta
 				TypeVisitor<R>::visit(v, &name, nullptr, 0);
 			}
 
-			TypeVisitor<Args...>::visit(v, sizeof...(Args) == 0 ? nullptr : &m_names[0], nullptr, 0);
+			TypeVisitor<Args...>::visit(v, sizeof...(Args) == 0 ? nullptr : &this->m_names[0], nullptr, 0);
 			v->endFunction();
 		}
 
@@ -668,14 +670,14 @@ namespace Meta
 	template<typename R, typename... Args>
 	const char* StaticFunctionBase<R, Args...>::getPtrType() const
 	{
-		return typeid(m_ptr).name();
+		return typeid(this->m_ptr).name();
 	}
 
 	template<typename T>
 	Object instanceMeta() noexcept
 	{
-		static_assert(false, "No meta object setup");
-		return {};
+		static_assert(sizeof(T) == 0, "No meta object setup");
+		return Object("");
 	}
 
 	template<typename T>

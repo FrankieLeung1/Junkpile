@@ -1,8 +1,10 @@
 #include "stdafx.h"
-#include "Callstack.h"
+#include "CallStack.h"
+#include "Misc.h"
+
+#ifdef _WIN32
 #include "dbghelp.h"
 #include "Shlwapi.h"
-#include "Misc.h"
 
 //#define USE_STACKWALK // slower but more accurate
 //#define LOG_ERROR(...) LOG_F(ERROR, ...)
@@ -120,3 +122,78 @@ std::string CallStack::str() const
 	}
 	return ss.str();
 }
+
+#else
+#include <execinfo.h>
+#include <cxxabi.h>
+
+CallStack::CallStack()
+{
+	trace();
+}
+
+CallStack::~CallStack()
+{
+}
+
+void CallStack::trace()
+{
+	void* stack[100];
+	int stackCount = backtrace(stack, 100);
+	if (stackCount > 0)
+	{
+		m_stack.resize(stackCount);
+		for (int i = 0; i < stackCount; i++)
+			m_stack[i] = stack[i];
+	}
+}
+
+std::size_t CallStack::size()
+{
+	return m_stack.size();
+}
+
+std::tuple<std::string, int> CallStack::getLineNumber(std::size_t index) const
+{
+	return { "", -1 };
+}
+
+std::string CallStack::getFunctionName(std::size_t index) const
+{
+	if (index >= m_stack.size())
+		return "";
+	char** symbols = backtrace_symbols(&m_stack[index], 1);
+	if (!symbols)
+		return "";
+	std::string res = symbols[0];
+	free(symbols);
+	size_t openParen = res.find('(');
+	size_t plus = res.find('+', openParen);
+	if (openParen != std::string::npos && plus != std::string::npos)
+	{
+		std::string mangled = res.substr(openParen + 1, plus - openParen - 1);
+		int status = 0;
+		char* demangled = abi::__cxa_demangle(mangled.c_str(), nullptr, nullptr, &status);
+		if (status == 0 && demangled)
+		{
+			std::string demangledStr = demangled;
+			free(demangled);
+			return demangledStr;
+		}
+	}
+	return res;
+}
+
+std::string CallStack::str() const
+{
+	std::stringstream ss;
+	for (size_t i = 0; i < m_stack.size(); i++)
+	{
+		std::string functionName = getFunctionName(i);
+		ss << functionName << std::endl;
+		if (functionName == "WinMain" || functionName == "main")
+			break;
+	}
+	return ss.str();
+}
+#endif

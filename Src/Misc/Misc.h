@@ -43,7 +43,7 @@ template<typename R, typename Tuple, typename... Args>
 R callWithTuple(R(*f)(Args...), Tuple& args)
 {
 	using namespace MiscInternal;
-	return callFunc<R, R(*)(Args...)>(f, args, typename gens<sizeof...(Args)>::type(), std::is_void<R>::type{});
+	return callFunc<R, R(*)(Args...)>(f, args, typename gens<sizeof...(Args)>::type(), typename std::is_void<R>::type{});
 }
 
 template<typename Tuple, typename... Args>
@@ -57,7 +57,7 @@ template<typename R, typename T, typename Tuple, typename... Args>
 R callWithTuple(void* instance, R(T::*f)(Args...), Tuple& args)
 {
 	using namespace MiscInternal;
-	return callFunc<R>([&] (Args... args) { return ((T*)instance->*f)(std::forward<Args>(args)...); }, args, typename gens<sizeof...(Args)>::type(), std::is_void<R>::type{});
+	return callFunc<R>([&] (Args... args) { return ((T*)instance->*f)(std::forward<Args>(args)...); }, args, typename gens<sizeof...(Args)>::type(), typename std::is_void<R>::type{});
 }
 
 template<typename T, typename Tuple, typename... Args>
@@ -71,7 +71,7 @@ template<typename R, typename T, typename Tuple, typename... Args>
 R callWithTuple(void* instance, R(T::* f)(Args...) const, Tuple& args)
 {
 	using namespace MiscInternal;
-	return callFunc<R>([&](Args... args) { return ((T*)instance->*f)(std::forward<Args>(args)...); }, args, typename gens<sizeof...(Args)>::type(), std::is_void<R>::type{});
+	return callFunc<R>([&](Args... args) { return ((T*)instance->*f)(std::forward<Args>(args)...); }, args, typename gens<sizeof...(Args)>::type(), typename std::is_void<R>::type{});
 }
 
 template<typename T, typename Tuple, typename... Args>
@@ -84,11 +84,12 @@ void callWithTupleNoReturn(void* instance, void(T::* f)(Args...) const, Tuple& a
 bool endsWith(const std::string& s, const char* ending, std::size_t endingSize = 0);
 std::string toUtf8(const std::wstring&);
 std::wstring toWideString(const std::string&);
-std::string escape(std::string&);
+std::string escape(const std::string&);
 std::size_t generateHash(const void*, std::size_t);
 std::string prettySize(std::size_t);
 std::string normalizePath(const char* path);
 std::string& normalizePath(std::string& path);
+inline std::string normalizePath(std::string&& path) { return normalizePath(path); }
 
 template<typename Container, typename T>
 bool contains(const Container& container, const T& t)
@@ -98,7 +99,7 @@ bool contains(const Container& container, const T& t)
 
 namespace Misc {
 	struct TestResourceBase {
-		virtual ~TestResourceBase()=0 {};
+		virtual ~TestResourceBase() {};
 	};
 
 	template<typename T>
@@ -112,7 +113,7 @@ namespace Misc {
 }
 
 template<typename T>
-void addTestResource(T r) { Misc::_testResources.push_back(new TestResource(r)); }
+void addTestResource(T r) { Misc::_testResources.push_back(new Misc::TestResource(r)); }
 template<typename T, typename... Args> T* createTestResource(Args&&... args) { T* r = new T(std::forward<Args>(args)...);  Misc::_testResources.push_back(new Misc::TestResource<T>(r)); return r; }
 void deleteTestResources();
 
@@ -175,7 +176,7 @@ protected:
 	MyT& operator=(const UnderlyingType& v) { m_value = v; return *this; }
 	UnderlyingType m_value{ InvalidValue };
 	//operator UnderlyingType () { return m_value; }
-	friend typename Friend;
+	friend Friend;
 };
 
 inline std::vector<glm::vec2> squarePositions(const glm::vec2& center, std::size_t count, const glm::vec2& spacing)

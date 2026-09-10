@@ -2,7 +2,7 @@
 #include "TimeManager.h"
 
 TimeManager::TimeManager():
-m_appStartTime(std::chrono::high_resolution_clock::now()),
+m_appStartTime(std::chrono::steady_clock::now()),
 m_lastFrameTime(m_appStartTime),
 m_frame(0),
 m_time(0),
@@ -18,7 +18,7 @@ TimeManager::~TimeManager()
 
 void TimeManager::update()
 {
-	auto now = std::chrono::high_resolution_clock::now();
+	auto now = std::chrono::steady_clock::now();
 	m_time = (now - m_appStartTime).count() / 1000000000.0f;
 	m_delta = (now - m_lastFrameTime).count() / 1000000000.0f;
 	m_lastFrameTime = now;

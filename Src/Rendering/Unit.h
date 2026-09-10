@@ -178,7 +178,7 @@ namespace Rendering
 	template<typename T>
 	T Unit::getVulkanObject()
 	{
-		if (!std::setjmp(m_jmpPoint))
+		if (!setjmp(m_jmpPoint))
 		{
 			return createVulkanObject<T>();
 		}
@@ -193,6 +193,7 @@ namespace Rendering
 
 	template<typename T> void Unit::reqOrOpt(T& v, Any index, bool required)
 	{
+		using UnderlyingType = typename AnyType<T>::Type;
 		Data& data = getData();
 		int bindingStage = index.isType<int>() ? index.get<int>() : -1;
 		const char* name = index.isType<const char*>() ? index.get<const char*>() : nullptr;
@@ -200,9 +201,9 @@ namespace Rendering
 		{
 			if (bindingStage >= 0)
 			{
-				if (any.isType< AnyType<T>::Type >())
+				if (any.isType< UnderlyingType >())
 				{
-					auto& binding = any.get< Binding<AnyType<T>::Type> >();
+					auto& binding = any.get< Binding<UnderlyingType> >();
 					if (bindingStage == binding.m_binding)
 					{
 						v = (T)binding.m_value;
@@ -212,9 +213,9 @@ namespace Rendering
 			}
 			else if (name)
 			{
-				if (any.isType< Named<AnyType<T>::Type > >())
+				if (any.isType< Named<UnderlyingType> >())
 				{
-					auto& named = any.get< Named<AnyType<T>::Type> >();
+					auto& named = any.get< Named<UnderlyingType> >();
 					if (strcmp(name, named.m_name) == 0)
 					{
 						v = (T)named.m_value;
@@ -224,9 +225,9 @@ namespace Rendering
 			}
 			else
 			{
-				if (any.isType< AnyType<T>::Type >())
+				if (any.isType< UnderlyingType >())
 				{
-					v = (T)any.get< AnyType<T>::Type >();
+					v = (T)any.get< UnderlyingType >();
 					return;
 				}
 			}

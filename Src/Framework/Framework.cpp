@@ -1,12 +1,20 @@
 #include "stdafx.h"
 #include "Framework.h"
+#ifdef _WIN32
 #include <Windows.h>
 #include "dbghelp.h"
 #include "Shlwapi.h"
+#else
+#include <sys/wait.h>
+#include <unistd.h>
+#include <fcntl.h>
+#endif
 #include "../Misc/Misc.h"
 #include "../Misc/CallStack.h"
 
 using namespace Framework;
+
+#ifdef _WIN32
 struct Framework::ProcessHandle {
 	PROCESS_INFORMATION m_information;
 	HANDLE m_readPipe, m_writePipe, m_errorPipe;
@@ -185,6 +193,139 @@ Framework::GUID Framework::createGUID()
 	memcpy(&result, &guid, sizeof(result));
 	return result;
 }
+
+#else
+struct Framework::ProcessHandle {
+	pid_t m_pid{0};
+	int m_readFd{-1};
+	int m_writeFd{-1};
+	int m_errorFd{-1};
+};
+
+ProcessHandle* Framework::popen(const char* cmd)
+{
+	int inPipe[2];
+	int outPipe[2];
+	int errPipe[2];
+
+	if (pipe(inPipe) < 0) return nullptr;
+	if (pipe(outPipe) < 0) {
+		close(inPipe[0]); close(inPipe[1]);
+		return nullptr;
+	}
+	if (pipe(errPipe) < 0) {
+		close(inPipe[0]); close(inPipe[1]);
+		close(outPipe[0]); close(outPipe[1]);
+		return nullptr;
+	}
+
+	pid_t pid = fork();
+	if (pid < 0) {
+		close(inPipe[0]); close(inPipe[1]);
+		close(outPipe[0]); close(outPipe[1]);
+		close(errPipe[0]); close(errPipe[1]);
+		return nullptr;
+	}
+
+	if (pid == 0) {
+		dup2(inPipe[0], STDIN_FILENO);
+		dup2(outPipe[1], STDOUT_FILENO);
+		dup2(errPipe[1], STDERR_FILENO);
+
+		close(inPipe[0]); close(inPipe[1]);
+		close(outPipe[0]); close(outPipe[1]);
+		close(errPipe[0]); close(errPipe[1]);
+
+		execl("/bin/sh", "sh", "-c", cmd, (char*)nullptr);
+		_exit(127);
+	}
+
+	close(inPipe[0]);
+	close(outPipe[1]);
+	close(errPipe[1]);
+
+	ProcessHandle* handle = new ProcessHandle;
+	handle->m_pid = pid;
+	handle->m_writeFd = inPipe[1];
+	handle->m_readFd = outPipe[0];
+	handle->m_errorFd = errPipe[0];
+	return handle;
+}
+
+std::size_t Framework::read(ProcessHandle* process, char* buffer, std::size_t bufferSize)
+{
+	if (!process || process->m_readFd < 0 || !buffer || bufferSize == 0) return 0;
+	ssize_t r = ::read(process->m_readFd, buffer, bufferSize);
+	return r > 0 ? (size_t)r : 0;
+}
+
+std::size_t Framework::write(ProcessHandle* process, const char* buffer, std::size_t bufferSize)
+{
+	if (!process || process->m_writeFd < 0 || !buffer || bufferSize == 0) return 0;
+	ssize_t r = ::write(process->m_writeFd, buffer, bufferSize);
+	return r > 0 ? (size_t)r : 0;
+}
+
+std::size_t Framework::readError(ProcessHandle* process, char* buffer, std::size_t bufferSize)
+{
+	if (!process || process->m_errorFd < 0 || !buffer || bufferSize == 0) return 0;
+	ssize_t r = ::read(process->m_errorFd, buffer, bufferSize);
+	return r > 0 ? (size_t)r : 0;
+}
+
+bool Framework::pclose(ProcessHandle* process)
+{
+	if (!process) return false;
+	if (process->m_readFd >= 0) close(process->m_readFd);
+	if (process->m_writeFd >= 0) close(process->m_writeFd);
+	if (process->m_errorFd >= 0) close(process->m_errorFd);
+	int status = 0;
+	waitpid(process->m_pid, &status, 0);
+	delete process;
+	return true;
+}
+
+void Framework::closeWrite(ProcessHandle* process)
+{
+	if (process && process->m_writeFd >= 0) {
+		close(process->m_writeFd);
+		process->m_writeFd = -1;
+	}
+}
+
+bool Framework::getExitCode(ProcessHandle* process, int* exitCode)
+{
+	if (!process) return false;
+	int status = 0;
+	pid_t r = waitpid(process->m_pid, &status, WNOHANG);
+	if (r == process->m_pid) {
+		if (exitCode) {
+			if (WIFEXITED(status))
+				*exitCode = WEXITSTATUS(status);
+			else if (WIFSIGNALED(status))
+				*exitCode = 128 + WTERMSIG(status);
+			else
+				*exitCode = -1;
+		}
+		return true;
+	}
+	return false;
+}
+
+Framework::GUID Framework::createGUID()
+{
+	Framework::GUID result;
+	int fd = open("/dev/urandom", O_RDONLY);
+	if (fd >= 0) {
+		ssize_t bytesRead = ::read(fd, &result, sizeof(result));
+		(void)bytesRead;
+		close(fd);
+	} else {
+		memset(&result, 0, sizeof(result));
+	}
+	return result;
+}
+#endif
 
 const char* Framework::getResPath()
 {

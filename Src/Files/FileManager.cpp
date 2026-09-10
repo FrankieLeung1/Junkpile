@@ -1,5 +1,10 @@
 #include "stdafx.h"
+#ifdef _WIN32
 #include <shlwapi.h>
+#else
+#include <dirent.h>
+#include <sys/stat.h>
+#endif
 #include "FileManager.h"
 #include "../Misc/Misc.h"
 #include "../Managers/TimeManager.h"
@@ -58,6 +63,7 @@ bool FileManager::exists(const char* path) const
 	return type(path) != Type::NotFound;
 }
 
+#ifdef _WIN32
 std::int64_t FileManager::getModificationTime(StringView path) const
 {
 	HANDLE hFile = CreateFileA(path.c_str(), 0, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -154,6 +160,74 @@ void FileManager::reducePath(std::string& path) const
 		path = canonical;
 	}
 }
+#else
+std::int64_t FileManager::getModificationTime(StringView path) const
+{
+	struct stat st;
+	if (stat(path.c_str(), &st) != 0)
+		return -1;
+	return (std::int64_t)st.st_mtime;
+}
+
+FileManager::Type FileManager::type(StringView path) const
+{
+	struct stat st;
+	if (stat(path.c_str(), &st) != 0)
+		return Type::NotFound;
+
+	if (S_ISDIR(st.st_mode))
+		return Type::Directory;
+
+	if (S_ISREG(st.st_mode))
+		return Type::File;
+
+	return Type::Other;
+}
+
+FileManager::Type FileManager::type(DWORD attr) const
+{
+	return Type::Other;
+}
+
+std::vector<FileManager::FileInfo> FileManager::files(const char* dir) const
+{
+	std::string path = resolvePath(dir);
+	if (path.empty())
+		return {};
+
+	if (path.back() != '/')
+		path.append(1, '/');
+
+	DIR* d = opendir(path.c_str());
+	if (!d)
+		return {};
+
+	std::vector<FileManager::FileInfo> r;
+	struct dirent* entry;
+	while ((entry = readdir(d)) != nullptr)
+	{
+		if (entry->d_name[0] != '.')
+		{
+			r.emplace_back();
+			FileManager::FileInfo& info = r.back();
+			info.m_path = path + entry->d_name;
+			normalizePath(info.m_path);
+			info.m_type = type(info.m_path.c_str());
+		}
+	}
+	closedir(d);
+	return r;
+}
+
+void FileManager::reducePath(std::string& path) const
+{
+	std::error_code ec;
+	std::filesystem::path p = std::filesystem::weakly_canonical(path, ec);
+	if (!ec)
+		path = p.string();
+	normalizePath(path);
+}
+#endif
 
 /* TODO
 std::string FileManager::filename(StringView path)
@@ -192,7 +266,7 @@ void FileManager::save(const char* path, std::vector<char>&& buffer)
 
 void FileManager::handleFileAction(FW::WatchID watchid, const FW::String& dir, const FW::String& filename, FW::Action action)
 {
-	char* actionStr;
+	const char* actionStr;
 	switch (action)
 	{
 	case FW::Action::Add: actionStr = "added"; break;

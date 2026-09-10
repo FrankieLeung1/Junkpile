@@ -177,26 +177,23 @@ template<typename Event> void EventManager::addListener(std::function<void(Event
 	addListener<Event>([=](EventBase* b) { fn((Event*)b); }, priority);
 }
 
-template<typename Event> void EventManager::addListenerFromScript(std::function<void(Event*)> fn, int priority)
+template<typename Event>
+Resource::ReloaderWithEvent::ReloaderWithEvent(const std::function<void(Event*, ReloaderWithEvent*)>& pred, const std::function<Loader*()>& creator, int priority):
+m_creator(creator)
 {
-	auto& priortyListeners = m_queuedListeners[Event::id()][priority];
-
-	// find the index we're gonna be when we get added to m_listeners
-	std::size_t queuedIndex = priortyListeners.size(), listenerIndex = m_listeners[Event::id()][priority].size();
-	onNewListener(Event::id(), priority, queuedIndex + listenerIndex);
-
-	ScriptManager::Environment::Script script = ResourcePtr<ScriptManager>()->getRunningScript();
-	addListener<Event>([=](EventBase* b) {
-		ResourcePtr<ScriptManager> scripts;
-		scripts->m_scriptStack.push(script);
-
-			fn((Event*)b);
-
-		CHECK_F(scripts->m_scriptStack.top() == script);
-		scripts->m_scriptStack.pop();
+	m_deleted = std::make_shared<bool>(false);
+	auto predPtr = std::make_shared<typename std::decay<decltype(pred)>::type>(pred);
+	std::shared_ptr<bool> deleted = m_deleted;
+	ResourcePtr<EventManager> events;
+	events->template addListener<Event>([this, deleted, predPtr](Event* e) {
+		if (*deleted)
+		{
+			e->discardListener();
+			return;
+		}
+		(*predPtr)(e, this);
 	}, priority);
 }
-
 
 template<> Meta::Object Meta::instanceMeta<EventManager>();
 template<> Meta::Object Meta::instanceMeta<UpdateEvent>();

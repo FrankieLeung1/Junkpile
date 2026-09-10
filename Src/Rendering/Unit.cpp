@@ -209,7 +209,7 @@ bool Unit::submitDrawCall(Rendering::Device* device, vk::CommandBuffer buffer, b
 		buffer.bindIndexBuffer(indices->getVkBuffer(), 0, indices->getStride() == 4 ? vk::IndexType::eUint32 : vk::IndexType::eUint16);
 
 	buffer.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline);
-	buffer.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, pipelineLayout, 0, std::array<vk::DescriptorSet, 1>{descriptorSet}, std::array<uint32_t, 0>{0});
+	buffer.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, pipelineLayout, 0, std::array<vk::DescriptorSet, 1>{descriptorSet}, std::array<uint32_t, 0>{});
 	buffer.setViewport(0, viewports);
 	buffer.setScissor(0, std::array<vk::Rect2D, 1>{scissor});
 
