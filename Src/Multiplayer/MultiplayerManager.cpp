@@ -6,6 +6,7 @@
 #include "../Threading/ThreadPool.h"
 #include "Credentials.h"
 
+#if __has_include("aws/core/Aws.h")
 #define USE_IMPORT_EXPORT
 #include "aws/core/Aws.h"
 #include "aws/gamelift/GameLiftClient.h"
@@ -184,3 +185,75 @@ void MultiplayerManager::imgui()
 
 	ImGui::End();
 }
+#else
+
+struct MultiplayerManager::Impl
+{
+};
+
+MultiplayerManager::MultiplayerManager() :
+	m_showServerList(false),
+	m_impl(new Impl())
+{
+}
+
+MultiplayerManager::~MultiplayerManager()
+{
+}
+
+void MultiplayerManager::showServerList(bool b)
+{
+	m_showServerList = b;
+}
+
+MultiplayerManager::Type MultiplayerManager::getType() const
+{
+	return MultiplayerManager::Type::NotConnected;
+}
+
+void MultiplayerManager::update()
+{
+}
+
+void MultiplayerManager::startHost()
+{
+}
+
+void MultiplayerManager::endHost()
+{
+}
+
+void MultiplayerManager::startSearch()
+{
+}
+
+std::string MultiplayerManager::connect()
+{
+	return "";
+}
+
+std::string MultiplayerManager::search()
+{
+	return "";
+}
+
+std::string MultiplayerManager::create()
+{
+	return "";
+}
+
+std::string MultiplayerManager::join()
+{
+	return "";
+}
+
+std::string MultiplayerManager::leave()
+{
+	return "";
+}
+
+void MultiplayerManager::imgui()
+{
+}
+
+#endif

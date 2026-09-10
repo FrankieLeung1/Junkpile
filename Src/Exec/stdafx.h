@@ -1,8 +1,13 @@
 //#define _CRTDBG_MAP_ALLOC
 //#include <stdlib.h>
 //#include <crtdbg.h>
+#define _SILENCE_ALL_CXX17_DEPRECATION_WARNINGS
+#define _SILENCE_EXPERIMENTAL_FILESYSTEM_DEPRECATION_WARNING
 #define _SCL_SECURE_NO_WARNINGS
 #define PY_SSIZE_T_CLEAN
+#ifdef _WIN32
+#include <corecrt.h>
+#endif
 #if defined(_WIN32) && defined(_DEBUG)
 	#undef _DEBUG
 	#include <Python.h>

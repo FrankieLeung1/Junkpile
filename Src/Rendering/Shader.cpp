@@ -44,13 +44,19 @@ void Shader::setCode(Type type, const char* code)
 	m_hash = generateHash(code, strlen(code));
 }
 
+#if defined(_MSC_VER) && (!defined(_MSVC_LANG) || _MSVC_LANG < 201703L)
+#include <experimental/filesystem>
+namespace fs = std::experimental::filesystem;
+#else
 #include <filesystem>
+namespace fs = std::filesystem;
+#endif
 
 bool Shader::compile(StringView path, std::string* outError)
 {
 	using namespace Framework;
 	std::error_code ec;
-	std::filesystem::create_directories(std::filesystem::path(path.str()).parent_path(), ec);
+	fs::create_directories(fs::path(path.str()).parent_path(), ec);
 
 	std::stringstream error;
 	std::stringstream cmd;
