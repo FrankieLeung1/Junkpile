@@ -10,13 +10,31 @@
 #include "../Managers/TimeManager.h"
 #include "../Threading/ThreadPool.h"
 
+#include "../Framework/Framework.h"
+
 FileManager::FileManager():
 m_lastFileChange(0)
 {
 	addPath("");
-	addPath("../Res/");
+	const char* resPath = Framework::getResPath();
+	addPath(resPath);
 
-	m_fileWatcher.addWatch(L"../Res/", this, true);
+	try
+	{
+		m_fileWatcher.addWatch(toWideString(resPath), this, true);
+	}
+	catch (const FW::Exception& e)
+	{
+		LOG_F(WARNING, "Failed to initialize FileWatcher on %s: %s\n", resPath, e.what());
+	}
+	catch (const std::exception& e)
+	{
+		LOG_F(WARNING, "Failed to initialize FileWatcher on %s: %s\n", resPath, e.what());
+	}
+	catch (...)
+	{
+		LOG_F(WARNING, "Failed to initialize FileWatcher on %s (unknown exception)\n", resPath);
+	}
 
 	ResourcePtr<EventManager> events;
 	events->addListener<UpdateEvent>([this](UpdateEvent*) { update(); }, 10);
@@ -40,7 +58,13 @@ void FileManager::removePath(const char* path)
 
 void FileManager::update()
 {
-	m_fileWatcher.update();
+	try
+	{
+		m_fileWatcher.update();
+	}
+	catch (...)
+	{
+	}
 	if (!m_bufferedFileChanges.empty())
 	{
 		ResourcePtr<TimeManager> t;

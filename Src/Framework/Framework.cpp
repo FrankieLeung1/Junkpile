@@ -329,10 +329,32 @@ Framework::GUID Framework::createGUID()
 
 const char* Framework::getResPath()
 {
-	return "../Res/";
+	static const char* cached = nullptr;
+	if (!cached)
+	{
+		std::error_code ec;
+		if (std::filesystem::is_directory("Res", ec))
+			cached = "Res/";
+		else if (std::filesystem::is_directory("../Res", ec))
+			cached = "../Res/";
+		else
+			cached = "Res/";
+	}
+	return cached;
 }
 
 const char* Framework::getExternalPath()
 {
-	return "../External/";
+	static const char* cached = nullptr;
+	if (!cached)
+	{
+		std::error_code ec;
+		if (std::filesystem::is_directory("External", ec))
+			cached = "External/";
+		else if (std::filesystem::is_directory("../External", ec))
+			cached = "../External/";
+		else
+			cached = "../External/";
+	}
+	return cached;
 }

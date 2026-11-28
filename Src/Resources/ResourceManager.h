@@ -457,7 +457,7 @@ bool ResourcePtr<Resource>::waitReady(std::tuple<int, std::string>* error) const
 	auto start = high_resolution_clock::now();
 	while (!ready(error) && std::get<int>(*error) == 0)
 	{
-		std::this_thread::sleep_for(seconds(0));
+		std::this_thread::yield();
 
 		static bool printed = false;
 		auto elapsed = high_resolution_clock::now() - start;

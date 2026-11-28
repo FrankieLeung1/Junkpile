@@ -5,7 +5,7 @@
 class ThreadPool : public SingletonResource<ThreadPool>
 {
 public:
-	ThreadPool(size_t = std::thread::hardware_concurrency() - 1);
+	ThreadPool(size_t = std::max<size_t>(1, std::thread::hardware_concurrency() > 1 ? std::thread::hardware_concurrency() - 1 : 1));
 	~ThreadPool();
 
 	void stop();
